@@ -1,0 +1,39 @@
+# A tag such as hetzner-0.1.0 publishes hetzner.wasm. Its entry in index.json, which is
+# printed at the end, goes into a pull request of its own.
+name: release
+
+on:
+  push:
+    tags: ["*-[0-9]*.[0-9]*.[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - name: Build
+        run: |
+          name="${GITHUB_REF_NAME%-*}"
+          grep -qx "version = \"${GITHUB_REF_NAME##*-}\"" "plugins/$name/Cargo.toml"
+          cargo test --locked -p "$name"
+          cargo build --release --locked --target wasm32-unknown-unknown -p "$name"
+          mkdir dist && cp "target/wasm32-unknown-unknown/release/$(echo "$name" | tr - _).wasm" "dist/$name.wasm"
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/*.wasm
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.wasm --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          python3 index.py dist | tee -a "$GITHUB_STEP_SUMMARY"

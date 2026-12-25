@@ -1,0 +1,10 @@
+[package]
+name = "nginr-plugin"
+version = "0.1.0"
+description = "Write DNS plugins for nginr"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde_json.workspace = true
