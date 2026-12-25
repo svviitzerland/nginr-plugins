@@ -2,30 +2,40 @@
   // stays while other pages are open
   let past = [];
   let last = null;
+  let turn = 0;
 </script>
 
 <script>
   import { app, ask, num, time } from "./lib.svelte.js";
 
   const EVERY = 2000;
-  const KEEP = 90;
+  const KEEP = 180000;
   let now = $state.raw(null);
   let line = $state.raw(past);
   let ai = $state.raw(null);
 
+  let busy = false;
   async function look() {
+    if (busy) return;
+    busy = true;
+    await sample(++turn);
+    busy = false;
+  }
+  async function sample(mine) {
     let s;
     try {
       s = await ask("GET", "/state");
     } catch {
-      last = null;
+      if (mine === turn) last = null;
       return;
     }
+    // this page was opened again and has asked anew
+    if (mine !== turn) return;
     const at = performance.now();
     // a restart begins at zero again
     if (last && s.requests >= last.s.requests) {
       const rate = ((s.requests - last.s.requests) * 1000) / (at - last.at);
-      past = [...past, rate].slice(-KEEP);
+      past = [...past, { at, rate }].filter((v) => at - v.at < KEEP);
       line = past;
     }
     last = { s, at };
@@ -50,8 +60,10 @@
       .sort((a, b) => b.all - a.all),
   );
   let blocked = $derived(now ? Object.values(now.blocked).reduce((a, b) => a + b, 0) : 0);
-  let top = $derived(Math.max(1, ...line));
-  let points = $derived(line.map((v, i) => `${(i / Math.max(line.length - 1, 1)) * 600},${116 - (v / top) * 104}`));
+  let top = $derived(Math.max(1, ...line.map((v) => v.rate)));
+  // by the clock, since nobody asks while the page is hidden
+  let span = $derived(line.length > 1 ? line.at(-1).at - line[0].at : 0);
+  let points = $derived(line.map((v) => `${((v.at - line[0].at) / (span || 1)) * 600},${116 - (v.rate / top) * 104}`));
 </script>
 
 {#if now}
@@ -75,14 +87,14 @@
 
   <section class="card live" aria-label="Traffic">
     <div class="chart">
-      <h2>{num(Math.round(line.at(-1) ?? 0))} <span class="muted">requests a second</span></h2>
+      <h2>{num(Math.round(line.at(-1)?.rate ?? 0))} <span class="muted">requests a second</span></h2>
       <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Requests a second, at most {num(top)}">
         {#if points.length > 1}
           <polygon points="{points[0].split(',')[0]},120 {points.join(' ')} 600,120" />
           <polyline points={points.join(" ")} />
         {/if}
       </svg>
-      <p class="muted">{line.length > 1 ? `The last ${time((line.length * EVERY) / 1000)}, up to ${num(Math.ceil(top))}` : "Watching"}</p>
+      <p class="muted">{line.length > 1 ? `The last ${time(span / 1000)}, up to ${num(Math.ceil(top))}` : "Watching"}</p>
     </div>
     <dl>
       <div><dt>Open connections</dt><dd class="num">{num(now.active)}</dd></div>

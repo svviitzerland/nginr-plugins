@@ -1,12 +1,20 @@
 <script>
+  import { untrack } from "svelte";
   import Remove from "./Remove.svelte";
   import { app, ask, named, num, time } from "./lib.svelte.js";
   let s = $state.raw(null);
   let error = $state("");
-  const load = () => ask("GET", "/state").then((v) => (s = v), (e) => (error = e.message));
-  load();
+  let failed = $state("");
+  const load = () => ask("GET", "/state").then((v) => ([s, failed] = [v, ""]), (e) => (failed = e.message));
   let plugins = $state.raw(null);
-  ask("GET", "/plugins").then((v) => (plugins = v), () => {});
+  $effect(() => {
+    app.back;
+    untrack(load);
+    ask("GET", "/plugins").then((v) => (plugins = v), () => {});
+    // bans end by themselves
+    const t = setInterval(() => !document.hidden && app.in && !app.lost && load(), 5000);
+    return () => clearInterval(t);
+  });
   async function act(f) {
     error = "";
     try {
@@ -20,7 +28,7 @@
 </script>
 
 <div class="head"><div><h1>Safety</h1><p>Who was kept out, and which names are encrypted.</p></div></div>
-{#if error}<p class="err" role="alert">{error}</p>{/if}
+{#if error || failed}<p class="err" role="alert">{error || failed}</p>{/if}
 
 {#if s}
   <dl class="card pad">

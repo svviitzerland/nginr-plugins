@@ -44,10 +44,13 @@
     return () => (removeEventListener("scroll", away, true), removeEventListener("resize", away));
   });
 
+  function put(o) {
+    for (const w of o.split(/[\s,]+/)) if (w && !value.includes(w)) value.push(w);
+    text = "";
+  }
   function take(o) {
     if (many) {
-      for (const w of o.split(/[\s,]+/)) if (w && !value.includes(w)) value.push(w);
-      text = "";
+      put(o);
     } else {
       value = o;
       open = typing = false;
@@ -76,7 +79,7 @@
   }
   function leave() {
     open = typing = false;
-    if (many && text.trim()) (value.push(...text.split(/[\s,]+/).filter((w) => w && !value.includes(w))), (text = ""));
+    if (many && text.trim()) put(text);
   }
 </script>
 

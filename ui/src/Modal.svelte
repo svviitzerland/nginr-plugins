@@ -1,3 +1,8 @@
+<script module>
+  // what had the focus before the first window, one window can follow another
+  let from = null;
+</script>
+
 <script>
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
@@ -8,8 +13,15 @@
   let error = $state("");
   let sure = $state(false);
   onMount(() => {
+    if (!document.activeElement?.closest("dialog")) from = document.activeElement;
     box.showModal();
     (box.querySelector(".body :is(input, button, select)") ?? box.querySelector("footer .btn:last-child")).focus();
+    return () => setTimeout(() => {
+      if (document.querySelector("dialog[open]")) return;
+      // a row that was removed took its button along
+      const to = from?.isConnected && from !== document.body ? from : document.querySelector("main");
+      to?.focus({ preventScroll: true });
+    });
   });
 
   async function go(what, f) {
@@ -25,7 +37,7 @@
 
 <dialog bind:this={box} aria-labelledby="title" oncancel={(e) => (e.preventDefault(), run && !busy && close())}>
   <form method="dialog" autocomplete="off" onsubmit={(e) => (e.preventDefault(), run ? go("save", run) : close())}>
-    <header><h2 id="title">{title}</h2>{#if run}<button class="icon" type="button" aria-label="Close" onclick={close}><Icon name="close" /></button>{/if}</header>
+    <header><h2 id="title">{title}</h2>{#if run}<button class="icon" type="button" aria-label="Close" disabled={!!busy} onclick={close}><Icon name="close" /></button>{/if}</header>
     <div class="body">
       {@render children()}
       {#if error}<p class="err" role="alert">{error}</p>{/if}
@@ -36,11 +48,11 @@
           {#if sure}
             <button class="btn danger" type="button" disabled={!!busy} onclick={() => go("remove", remove)}>Yes, remove it</button>
           {:else}
-            <button class="btn bare" type="button" onclick={() => (sure = true)}>Remove</button>
+            <button class="btn bare" type="button" disabled={!!busy} onclick={() => (sure = true)}>Remove</button>
           {/if}
         </div>
       {/if}
-      {#if run}<button class="btn plain" type="button" onclick={close}>Cancel</button>{/if}
+      {#if run}<button class="btn plain" type="button" disabled={!!busy} onclick={close}>Cancel</button>{/if}
       <button class="btn" disabled={!!busy}>{busy === "save" ? saving : save}</button>
     </footer>
   </form>

@@ -19,7 +19,7 @@
   async function run() {
     await ask("POST", "/sites", {
       address, kind, firewall, rate: rate.trim(), off: !on,
-      to: kind === "ai" ? [] : words(to),
+      to: kind === "ai" ? [] : kind === "redirect" ? [to.trim()] : words(to),
       allow: words(allow),
       login: login ? { user: user.trim(), password } : null,
       ...(old && { was: old.address }),

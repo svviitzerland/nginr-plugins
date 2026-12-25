@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import SiteForm from "./SiteForm.svelte";
   import { app, ask } from "./lib.svelte.js";
@@ -8,11 +9,15 @@
   const load = async () => {
     try {
       all = await ask("GET", "/sites");
+      error = "";
     } catch (e) {
       error = e.message;
     }
   };
-  load();
+  $effect(() => {
+    app.back;
+    untrack(load);
+  });
   const saved = async () => {
     await load();
     // a new certificate takes a few seconds

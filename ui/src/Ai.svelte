@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import KeyForm from "./KeyForm.svelte";
   import NameForm from "./NameForm.svelte";
@@ -14,15 +15,19 @@
     note = say ?? "";
     try {
       all = await ask("GET", "/ai");
+      error = "";
     } catch (e) {
       error = e.message;
       return;
     }
     for (const p of all.providers) {
-      ask("POST", named("/ai/check", p.name)).then((v) => (health[p.name] = v), () => {});
+      ask("POST", named("/ai/check", p.name)).then((v) => (health[p.name] = v), () => (health[p.name] = { failed: true }));
     }
   }
-  load();
+  $effect(() => {
+    app.back;
+    untrack(load);
+  });
   let site = $derived(all?.sites[0]);
   // the one thing to do next stands out
   let next = $derived(!all?.providers.length ? "provider" : !all.keys.length && !all.public ? "key" : "");
@@ -34,6 +39,7 @@
     const h = health[p.name];
     if (p.trouble) return ["bad", "Not set up"];
     if (!h) return ["", "Checking"];
+    if (h.failed) return ["wait", "Could not check"];
     if (h.works) return ["good", `Works, ${h.models.length} models`];
     return h.works === false ? ["bad", "Refuses the key"] : ["wait", "Does not answer"];
   };

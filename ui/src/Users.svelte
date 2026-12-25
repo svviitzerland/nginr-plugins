@@ -1,10 +1,12 @@
 <script>
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import PersonForm from "./PersonForm.svelte";
   import { app, ask } from "./lib.svelte.js";
   let all = $state.raw([]);
   let open = $state.raw(null);
   let error = $state("");
+  let failed = $state("");
   let before = $state("");
   let next = $state("");
   let told = $state("");
@@ -13,11 +15,15 @@
     if (app.look) return;
     try {
       all = (await ask("GET", "/people")).people;
+      failed = "";
     } catch (e) {
-      error = e.message;
+      failed = e.message;
     }
   }
-  load();
+  $effect(() => {
+    app.back;
+    untrack(load);
+  });
   async function change(e) {
     e.preventDefault();
     [busy, error, told] = [true, "", ""];
@@ -37,6 +43,7 @@
   {#if !app.look}<button class="btn" onclick={() => (open = {})}><Icon name="plus" size={17} />Add a user</button>{/if}
 </div>
 
+{#if failed}<p class="err" role="alert">{failed}</p>{/if}
 {#if all.length}
   <ul class="card rows">
     {#each all as p (p.name)}

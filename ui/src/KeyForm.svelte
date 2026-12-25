@@ -13,9 +13,10 @@
 
   async function run() {
     const r = await ask("POST", "/ai/keys", { name: name.trim(), limits: words(limit), models: $state.snapshot(only), change: !!old });
-    await saved();
-    if (old) return;
+    if (old) return await saved();
+    // it is shown only now, so nothing may come before it
     key = r.key;
+    saved();
     return false;
   }
   async function remove() {

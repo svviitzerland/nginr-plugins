@@ -13,6 +13,7 @@
   const icons = { auto: "auto", light: "sun", dark: "moon" };
   let theme = $state(document.documentElement.dataset.theme ?? "auto");
   let failed = $state("");
+  let stuck = $state("");
   let Page = $derived(pages[app.page][1]);
 
   function turn() {
@@ -24,14 +25,26 @@
     } catch {}
   }
   async function out() {
-    await ask("POST", "/logout").catch(() => {});
-    app.in = false;
+    stuck = "";
+    try {
+      await ask("POST", "/logout");
+      app.in = false;
+    } catch (e) {
+      // a session that is over is as good as signed out
+      if (app.in) stuck = `You are still signed in. ${e.message}`;
+    }
   }
   const start = () => {
     failed = "";
     session().catch((e) => (failed = e.message));
   };
   start();
+  // Overview asks all the time, the other pages do not
+  $effect(() => {
+    if (!app.lost || !app.in) return;
+    const t = setInterval(() => session().catch(() => {}), 3000);
+    return () => clearInterval(t);
+  });
   $effect(() => {
     document.title = app.in ? `${pages[app.page][0]} | nginr` : "Sign in | nginr";
   });
@@ -58,7 +71,8 @@
       </div>
     </div>
   </header>
-  <main class="page">
+  <main class="page" tabindex="-1">
+    {#if stuck}<p class="err lost" role="alert">{stuck}</p>{/if}
     {#if app.lost}<p class="err lost" role="alert">The server does not answer. This page tries again by itself.</p>{/if}
     <Page />
   </main>
@@ -78,6 +92,7 @@
   .right { display: flex; }
   .corner { position: fixed; top: 16px; right: 16px; }
   .lost { margin-top: 20px; }
+  main:focus { outline: none; }
   .stop { margin-top: 18vh; }
   .pic { display: none; }
   @media (max-width: 700px) {
