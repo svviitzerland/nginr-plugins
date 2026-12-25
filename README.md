@@ -19,6 +19,7 @@ sudo nginr remove oidc
 | [`oidc`](plugins/oidc) | Login with Google, Keycloak, Authentik and others |
 | [`route53`](plugins/route53) | DNS at Amazon Route 53 |
 | [`spamhaus-drop`](plugins/spamhaus-drop) | Networks run by criminals, to block them |
+| [`ui`](ui) | Web interface for sites, AI and users, for the next version of nginr |
 
 Click a plugin for its setup and an example.
 

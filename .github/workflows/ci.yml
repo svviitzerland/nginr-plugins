@@ -20,5 +20,8 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked --target wasm32-unknown-unknown
+      - name: The web interface
+        run: npm ci --ignore-scripts && npm run build
+        working-directory: ui
       - name: The files in the index are the reviewed ones
         run: python3 index.py
