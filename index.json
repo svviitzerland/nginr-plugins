@@ -1,3 +1,34 @@
 {
-  "plugins": []
+  "plugins": [
+    {
+      "name": "hetzner",
+      "version": "0.1.0",
+      "about": "DNS records at Hetzner",
+      "hosts": [
+        "api.hetzner.cloud"
+      ],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/hetzner-0.1.0/hetzner.wasm",
+      "sha256": "32e0b9c2bd6c04ce7612e3ce4fb72c4cfb79f509e552fda3fd5c4730b22aa1d2"
+    },
+    {
+      "name": "netcup",
+      "version": "0.1.0",
+      "about": "DNS records at netcup",
+      "hosts": [
+        "ccp.netcup.net"
+      ],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/netcup-0.1.0/netcup.wasm",
+      "sha256": "c94f06cd98786a029c5c5d137ff8c402ea98e18b1b6c2b108e5ff588562af7ae"
+    },
+    {
+      "name": "route53",
+      "version": "0.1.0",
+      "about": "DNS records at Amazon Route 53",
+      "hosts": [
+        "route53.amazonaws.com"
+      ],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/route53-0.1.0/route53.wasm",
+      "sha256": "92c114d7805f71610425781099152fbd807575563133f918e33a76728202d601"
+    }
+  ]
 }
