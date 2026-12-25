@@ -72,6 +72,14 @@
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/spamhaus-drop-0.1.0/spamhaus-drop.wasm",
       "sha256": "2c441b3d83928a8853f57ee672eb06e3678e21ee4937b6d78fdf5994a3bd5fab"
+    },
+    {
+      "name": "ui",
+      "version": "0.1.0",
+      "about": "Web interface for sites and AI",
+      "hosts": [],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/ui-0.1.0/ui.wasm",
+      "sha256": "803662bce73485939090f7e56fae33764cbc05a4f70dfb8fdf14355abb0ff6cc"
     }
   ]
 }
