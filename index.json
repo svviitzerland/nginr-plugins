@@ -1,34 +1,77 @@
 {
   "plugins": [
     {
-      "name": "hetzner",
+      "name": "cloudflare-ips",
       "version": "0.1.0",
+      "about": "Addresses of Cloudflare, for sites behind it",
+      "hosts": [
+        "api.cloudflare.com"
+      ],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/cloudflare-ips-0.1.0/cloudflare-ips.wasm",
+      "sha256": "e4a12cd68bf66ba5e933b554c3ce098c19700fb69ce9761baf9d97df8f27f59f"
+    },
+    {
+      "name": "duckdns",
+      "version": "0.1.0",
+      "about": "Names under duckdns.org",
+      "hosts": [
+        "www.duckdns.org"
+      ],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/duckdns-0.1.0/duckdns.wasm",
+      "sha256": "028617f9bb328981e85601ddf749988bf1b5f334eedb99043239d8cf5d5938fd"
+    },
+    {
+      "name": "hetzner",
+      "version": "0.2.0",
       "about": "DNS records at Hetzner",
       "hosts": [
         "api.hetzner.cloud"
       ],
-      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/hetzner-0.1.0/hetzner.wasm",
-      "sha256": "32e0b9c2bd6c04ce7612e3ce4fb72c4cfb79f509e552fda3fd5c4730b22aa1d2"
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/hetzner-0.2.0/hetzner.wasm",
+      "sha256": "33ff00a19f0c07cb25def728b028c13e6bfa1086ae10a1b2eb0aadeb0d1948d3"
     },
     {
       "name": "netcup",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "about": "DNS records at netcup",
       "hosts": [
         "ccp.netcup.net"
       ],
-      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/netcup-0.1.0/netcup.wasm",
-      "sha256": "c94f06cd98786a029c5c5d137ff8c402ea98e18b1b6c2b108e5ff588562af7ae"
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/netcup-0.2.0/netcup.wasm",
+      "sha256": "8a821be40ceee8eeb449d961a17e78304035a941e909582cd33b71276bdb1666"
+    },
+    {
+      "name": "oidc",
+      "version": "0.1.0",
+      "about": "Login with Google, Keycloak, Authentik and others",
+      "hosts": [
+        "{issuer}",
+        "oauth2.googleapis.com",
+        "openidconnect.googleapis.com",
+        "graph.microsoft.com"
+      ],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/oidc-0.1.0/oidc.wasm",
+      "sha256": "c707eeea892c653b94d3f42f1762e06b02b39b658d2d6cff106dcbb9dfaa8954"
     },
     {
       "name": "route53",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "about": "DNS records at Amazon Route 53",
       "hosts": [
         "route53.amazonaws.com"
       ],
-      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/route53-0.1.0/route53.wasm",
-      "sha256": "92c114d7805f71610425781099152fbd807575563133f918e33a76728202d601"
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/route53-0.2.0/route53.wasm",
+      "sha256": "76601decc10b89da7bd5aee9a5713bdaf5b79c84c3b9b968827504d2662917a1"
+    },
+    {
+      "name": "spamhaus-drop",
+      "version": "0.1.0",
+      "about": "Networks run by criminals, by The Spamhaus Project",
+      "hosts": [
+        "www.spamhaus.org"
+      ],
+      "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/spamhaus-drop-0.1.0/spamhaus-drop.wasm",
+      "sha256": "2c441b3d83928a8853f57ee672eb06e3678e21ee4937b6d78fdf5994a3bd5fab"
     }
   ]
 }
