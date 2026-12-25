@@ -1,43 +1,38 @@
-# nginr plugins (experimental)
+# nginr plugins
 
-Plugins for [nginr](https://github.com/svviitzerland/nginr).
-
-> Plugins are new and need a version of nginr that has `nginr add`. The interface may still change. Those that need an account are tested against stand-ins for the providers and not yet with real accounts. If you use one, [tell us](https://github.com/svviitzerland/nginr-plugins/issues) how it went.
+Plugins for [nginr](https://github.com/svviitzerland/nginr). Experimental, things may still change.
 
 ```sh
-sudo nginr add oidc
+sudo nginr add oidc       # install or update
+nginr plugins             # see all of them
+sudo nginr remove oidc
 ```
 
-```nginr
-app.example.com {
-	plugin oidc https://accounts.google.com {$ID} {$SECRET} {
-		allow *@example.com
-	}
-	reverse_proxy localhost:3000
-}
-```
+## Plugins
 
-| Plugin | For | Write |
-|---|---|---|
-| `oidc` | Login with Google, Microsoft Entra, Keycloak, Authentik and others | `plugin oidc <issuer> <client id> <client secret> { allow <who> }` |
-| `cloudflare-ips` | The real address of visitors behind Cloudflare | `trusted_proxies cloudflare-ips` |
-| `spamhaus-drop` | Keep out networks run by criminals | `deny spamhaus-drop` |
-| `duckdns` | Names under duckdns.org | `dns duckdns <token>` |
-| `hetzner` | DNS at Hetzner | `dns hetzner <api token>` |
-| `netcup` | DNS at netcup | `dns netcup <customer number> <api key> <api password>` |
-| `route53` | DNS at Amazon | `dns route53 <access key id> <secret access key>` |
+| Name | What it does |
+|---|---|
+| [`cloudflare-ips`](plugins/cloudflare-ips) | Addresses of Cloudflare, kept up to date |
+| [`duckdns`](plugins/duckdns) | DNS at DuckDNS |
+| [`hetzner`](plugins/hetzner) | DNS at Hetzner |
+| [`netcup`](plugins/netcup) | DNS at netcup |
+| [`oidc`](plugins/oidc) | Login with Google, Keycloak, Authentik and others |
+| [`route53`](plugins/route53) | DNS at Amazon Route 53 |
+| [`spamhaus-drop`](plugins/spamhaus-drop) | Networks run by criminals, to block them |
 
-`dns` goes into `tls` and gets you wildcard certificates. The same words after `dynamic_dns` in the global options point a name at a server whose address changes. Cloudflare is built into nginr for both. [More on how to use them](https://github.com/svviitzerland/nginr/blob/main/docs/plugins.md).
+`nginr add` shows what to write in your config. The [guide](https://github.com/svviitzerland/nginr/blob/main/docs/plugins.md) has examples.
 
-## Is it safe
+Plugins that need an account are not tested with a real one (yet). If you use one, [tell us](https://github.com/svviitzerland/nginr-plugins/issues) how it went.
 
-A plugin is a WebAssembly file that nginr runs in a sandbox. It has no files, no environment and no network. It can only ask nginr for HTTPS requests to the hosts it names, and `nginr add` shows you which ones those are. nginr installs a file from here only if its SHA-256 is the one in [index.json](index.json).
+## Safety
 
-A plugin does get the API token you give it and can do what that token can do. Use a token for one zone where your provider has them. `oidc` also sees the headers of the requests it looks at.
+Plugins run in a sandbox. They have no access to your files and can only reach the hosts that `nginr add` shows you. Every plugin in the list is reviewed, and nginr checks that you get exactly that file.
 
-## Write one
+A plugin does see what you give it, such as an API token. Use a token that can do as little as possible.
 
-Copy the one that is closest to yours. [cloudflare-ips](plugins/cloudflare-ips/src/lib.rs) for a list of addresses, [duckdns](plugins/duckdns/src/lib.rs) for a DNS provider or [oidc](plugins/oidc/src/lib.rs) for something that looks at requests. You write one or two functions and the [sdk](sdk/src/lib.rs) does the rest.
+## Write your own
+
+Start from a plugin that is close to yours and use the [SDK](sdk/src/lib.rs).
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -45,13 +40,6 @@ cargo build --release --target wasm32-unknown-unknown -p duckdns
 nginr add target/wasm32-unknown-unknown/release/duckdns.wasm
 ```
 
-Tests need no account. `nginr_plugin::test::serve` stands in for the provider.
+Then open a pull request. Your plugin can live here in `plugins/`, or in your own repository with an entry in [index.json](index.json), which `python3 index.py <folder>` prints for you.
 
-Then open a pull request, in one of two ways.
-
-* Add your plugin to `plugins/`. It is built and released here
-* Keep it in a repository of your own and add its entry to `index.json`. `python3 index.py <folder>` prints one, change the `url` to where your file is
-
-Before a plugin gets in, someone reads its code and checks that it does only what it says, leaves other records alone and says clearly what went wrong.
-
-Other languages work too, see [the interface](https://github.com/svviitzerland/nginr/blob/main/docs/plugins.md).
+Other languages work too, see [the interface](https://github.com/svviitzerland/nginr/blob/main/docs/plugins.md#write-one).
