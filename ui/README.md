@@ -2,7 +2,7 @@
 
 The web interface of nginr. Sites, AI providers, keys, bans and users in the browser, with a light and a dark look.
 
-It needs a version of nginr newer than 0.4.1.
+It needs nginr 0.5.0 or newer.
 
 ```sh
 sudo nginr add ui
