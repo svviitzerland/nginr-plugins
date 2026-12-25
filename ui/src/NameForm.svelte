@@ -1,8 +1,9 @@
 <script>
   import Icon from "./Icon.svelte";
+  import Models from "./Models.svelte";
   import Modal from "./Modal.svelte";
   import { ask, named } from "./lib.svelte.js";
-  let { old, saved, close } = $props();
+  let { old, options, saved, close } = $props();
   // svelte-ignore state_referenced_locally: a new form is made for each name
   const o = old ?? { name: "", targets: ["", ""] };
   let name = $state(o.name);
@@ -22,7 +23,7 @@
   <fieldset class="field"><legend>Models, the first one that answers counts</legend>
     {#each targets as _, i (i)}
       <div class="line">
-        <input list="models" required={i === 0} aria-label="Model {i + 1}" placeholder={i ? "openrouter/openai/gpt-4o" : "anthropic/claude-opus-5-6"} autocapitalize="off" spellcheck="false" bind:value={targets[i]} />
+        <Models {options} required={i === 0} label="Model {i + 1}" placeholder={i ? "openrouter/openai/gpt-4o" : "anthropic/claude-opus-5-6"} bind:value={targets[i]} />
         {#if i}
           <button class="icon" type="button" aria-label="Move model {i + 1} up" title="Move up" onclick={() => ([targets[i - 1], targets[i]] = [targets[i], targets[i - 1]])}><Icon name="up" size={18} /></button>
           <button class="icon" type="button" aria-label="Take model {i + 1} out" title="Take out" onclick={() => targets.splice(i, 1)}><Icon name="close" size={18} /></button>

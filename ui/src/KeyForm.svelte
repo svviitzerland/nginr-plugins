@@ -1,17 +1,18 @@
 <script>
   import Copy from "./Copy.svelte";
+  import Models from "./Models.svelte";
   import Modal from "./Modal.svelte";
   import { ask, named, words } from "./lib.svelte.js";
-  let { old, site, saved, close } = $props();
+  let { old, site, options, saved, close } = $props();
   // svelte-ignore state_referenced_locally: a new form is made for each key
   const o = old ?? { name: "", limits: [], models: [] };
   let name = $state(o.name);
   let limit = $state(o.limits.map((l) => l.limit).join(", "));
-  let only = $state(o.models.join(", "));
+  let only = $state([...o.models]);
   let key = $state("");
 
   async function run() {
-    const r = await ask("POST", "/ai/keys", { name: name.trim(), limits: words(limit), models: words(only), change: !!old });
+    const r = await ask("POST", "/ai/keys", { name: name.trim(), limits: words(limit), models: $state.snapshot(only), change: !!old });
     await saved();
     if (old) return;
     key = r.key;
@@ -36,6 +37,6 @@
   <Modal title={old ? old.name : "Make a key"} save={old ? "Save" : "Make the key"} {run} remove={old && remove} {close}>
     {#if !old}<label class="field"><span>What is it for</span><input required placeholder="web" autocapitalize="off" spellcheck="false" bind:value={name} /></label>{/if}
     <label class="field"><span>Limit</span><input placeholder="No limit" autocapitalize="off" spellcheck="false" bind:value={limit} /><small>Tokens such as 1M/day, or requests such as 60r/m.</small></label>
-    <label class="field"><span>Only these models</span><input list="models" placeholder="All, also the expensive ones" autocapitalize="off" spellcheck="false" bind:value={only} /><small>With a comma between them. openai/* is everything of OpenAI.</small></label>
+    <div class="field"><label for="only">Only these models</label><Models id="only" many {options} placeholder="All, also the expensive ones" bind:value={only} /><small>Pick one or more, or type a name. Empty means all.</small></div>
   </Modal>
 {/if}

@@ -94,12 +94,11 @@ code, pre { font-family: var(--mono); font-size: 0.9em; }
 .form { display: grid; gap: 18px; padding: 24px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
 .field { display: grid; gap: 6px; }
-.field > span, legend { font-weight: 600; font-size: 14px; }
+.field > span, .field > label, legend { font-weight: 600; font-size: 14px; }
 .field > small { color: var(--muted); font-size: 13px; }
-input:not([type="checkbox"], [type="radio"]), select { width: 100%; min-height: 44px; padding: 9px 14px; border: 1px solid var(--edge); border-radius: 13px; background: var(--field); color: var(--ink); font: 450 15px/1.4 var(--sans); caret-color: var(--rust); }
-select { appearance: none; padding-right: 38px; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23978678' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center; }
+input:not([type="checkbox"], [type="radio"]) { width: 100%; min-height: 44px; padding: 9px 14px; border: 1px solid var(--edge); border-radius: 13px; background: var(--field); color: var(--ink); font: 450 15px/1.4 var(--sans); caret-color: var(--rust); }
 input::placeholder { color: var(--muted); opacity: 1; }
-input:focus-visible, select:focus-visible { outline-offset: 0; }
+input:focus-visible { outline-offset: 0; }
 .check { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; }
 .check input { flex: none; width: 19px; height: 19px; margin: 2px 0 0; accent-color: var(--rust); }
 .check b { font-weight: 600; }
@@ -129,6 +128,6 @@ details[open] > summary { margin-bottom: 16px; }
   .rows .tags { order: 3; flex-basis: 100%; }
   .rows .tags:empty { display: none; }
   .form, .pad { padding: 20px 18px; }
-  input:not([type="checkbox"], [type="radio"]), select { font-size: 16px; }
+  input:not([type="checkbox"], [type="radio"]) { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

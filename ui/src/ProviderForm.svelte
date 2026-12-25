@@ -3,6 +3,7 @@
   import Secret from "./Secret.svelte";
   import { ask, named, titles, words } from "./lib.svelte.js";
   let { old, known, saved, close } = $props();
+  const formats = { openai: "OpenAI", anthropic: "Anthropic", "openai anthropic": "Both" };
   const first = ["anthropic", "openai", "openrouter", "ollama"];
   // svelte-ignore state_referenced_locally: a new form is made for each provider
   const o = old ?? { name: "", kind: "anthropic", urls: [], format: ["openai"] };
@@ -42,7 +43,10 @@
   {#if own}
     {#if !old}<label class="field"><span>Name</span><input required placeholder="gpu" autocapitalize="off" spellcheck="false" bind:value={name} /></label>{/if}
     <label class="field"><span>Address</span><input required placeholder="http://10.0.0.5:8000" autocapitalize="off" spellcheck="false" bind:value={url} /></label>
-    <label class="field"><span>It speaks</span><select bind:value={format}><option value="openai">OpenAI, as most do</option><option value="anthropic">Anthropic</option><option value="openai anthropic">Both</option></select></label>
+    <fieldset class="field"><legend>It speaks like</legend>
+      <div class="pick">{#each Object.entries(formats) as [k, t] (k)}<button type="button" aria-pressed={format === k} onclick={() => (format = k)}>{t}</button>{/each}</div>
+      <small>Most servers of your own speak like OpenAI.</small>
+    </fieldset>
   {/if}
   {#if needs || own}
     <label class="field"><span>{old ? "New key" : "Key"}</span><Secret bind:value={key} required={needs && !old} placeholder={old?.hint ? `Leave empty to keep the one that ends with ${old.hint}` : own ? "None" : ""} /><small>It is checked and encrypted. Nobody can read it here again.</small></label>

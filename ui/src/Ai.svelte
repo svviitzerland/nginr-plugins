@@ -26,10 +26,8 @@
   let site = $derived(all?.sites[0]);
   // the one thing to do next stands out
   let next = $derived(!all?.providers.length ? "provider" : !all.keys.length && !all.public ? "key" : "");
-  let names = $derived([
-    ...(all?.models ?? []).map((m) => m.name),
-    ...(all?.providers ?? []).flatMap((p) => (health[p.name]?.models ?? []).map((m) => `${p.name}/${m}`)),
-  ]);
+  let models = $derived((all?.providers ?? []).flatMap((p) => (health[p.name]?.models ?? []).map((m) => `${p.name}/${m}`)));
+  let choices = $derived([...(all?.models ?? []).map((m) => m.name), ...(all?.providers ?? []).map((p) => `${p.name}/*`), ...models]);
   const show = (what, old) => (open = { what, old: old ?? null });
   const close = () => (open = null);
   const tell = (p) => {
@@ -106,11 +104,10 @@
       <div class="card empty"><p>Without one, apps ask for a model with its provider in front, such as openai/gpt-4o.</p></div>
     {/if}
   </section>
-  <datalist id="models">{#each names.slice(0, 1500) as n (n)}<option value={n}></option>{/each}</datalist>
 
   {#if open?.what === "provider"}<ProviderForm old={open.old} known={all.known} saved={load} {close} />
-  {:else if open?.what === "key"}<KeyForm old={open.old} {site} saved={load} {close} />
-  {:else if open?.what === "name"}<NameForm old={open.old} saved={load} {close} />{/if}
+  {:else if open?.what === "key"}<KeyForm old={open.old} {site} options={choices} saved={load} {close} />
+  {:else if open?.what === "name"}<NameForm old={open.old} options={models} saved={load} {close} />{/if}
 {/if}
 
 <style>
