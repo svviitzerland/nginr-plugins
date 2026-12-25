@@ -1,6 +1,6 @@
 # nginr plugins
 
-Plugins for [nginr](https://github.com/svviitzerland/nginr). Experimental, things may still change. They need a version of nginr after 0.3.1.
+Plugins for [nginr](https://github.com/svviitzerland/nginr). Experimental, things may still change. They need nginr 0.4.0 or newer.
 
 ```sh
 sudo nginr add oidc       # install or update
