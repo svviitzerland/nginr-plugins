@@ -55,7 +55,7 @@ if len(sys.argv) > 1:
     for f in sorted(pathlib.Path(sys.argv[1]).glob("*.wasm")):
         b = f.read_bytes()
         a = about(b)
-        url = f"{RELEASES}/{a['name']}-{a['version']}/{f.name}"
+        url = f"{RELEASES}/{a['name']}-{a['version']}/{a['name']}.wasm"
         print(json.dumps(entry(b, url), indent=2))
     sys.exit()
 

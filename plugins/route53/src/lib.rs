@@ -2,19 +2,33 @@
 //! `ChangeResourceRecordSets`.
 
 use hmac::{Hmac, Mac};
-use nginr_plugin::{Dns, Task, Value, fetch, json};
+use nginr_plugin::{Address, Dns, Point, Task, Value, fetch, json};
 use sha2::{Digest, Sha256};
 
 const HOST: &str = "route53.amazonaws.com";
 
 pub struct Route53;
-nginr_plugin::dns!(Route53 {
+nginr_plugin::plugin!(Route53 {
     name: "route53",
     about: "DNS records at Amazon Route 53",
+    does: [dns, address],
     hosts: ["route53.amazonaws.com"],
     args: ["access key id", "secret access key"],
     wait: 60,
 });
+
+/// Who asks, and when.
+struct Who<'a> {
+    args: &'a [String],
+    now: u64,
+}
+
+fn who(t: &Task) -> Who<'_> {
+    Who {
+        args: &t.args,
+        now: t.now,
+    }
+}
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|b| format!("{b:02x}")).collect()
@@ -49,7 +63,7 @@ fn stamp(now: u64) -> String {
 
 /// The `Authorization` of a request, AWS Signature Version 4. `headers` are sorted.
 fn sign(
-    t: &Task,
+    t: &Who,
     (region, service): (&str, &str),
     (method, path, query): (&str, &str, &str),
     headers: &[(&str, &str)],
@@ -74,7 +88,7 @@ fn sign(
     format!("AWS4-HMAC-SHA256 Credential={id}/{scope}, SignedHeaders={names}, Signature={sig}")
 }
 
-fn call(t: &Task, method: &str, path: &str, query: &str, body: &str) -> Result<String, String> {
+fn call(t: &Who, method: &str, path: &str, query: &str, body: &str) -> Result<String, String> {
     let path = format!("/2013-04-01{path}");
     let at = stamp(t.now);
     let headers = [("host", HOST), ("x-amz-date", at.as_str())];
@@ -112,27 +126,27 @@ fn inside<'a>(xml: &'a str, tag: &str) -> Vec<&'a str> {
 }
 
 /// The public zone with the longest name.
-fn zone(t: &Task) -> Result<String, String> {
-    for (zone, _) in t.zones() {
+fn zone(t: &Who, name: &str, zones: &[(&str, &str)]) -> Result<String, String> {
+    for (zone, _) in zones {
         // in order of name, so more than one with this name come first
         let q = format!("dnsname={zone}&maxitems=10");
         let xml = call(t, "GET", "/hostedzonesbyname", &q, "")?;
         for z in inside(&xml, "HostedZone") {
             let name = inside(z, "Name").first().copied().unwrap_or("");
             let private = inside(z, "PrivateZone").first() == Some(&"true");
-            if name.trim_end_matches('.') == zone && !private {
+            if name.trim_end_matches('.') == *zone && !private {
                 let id = inside(z, "Id").first().copied().unwrap_or("");
                 return Ok(id.trim_start_matches("/hostedzone/").to_string());
             }
         }
     }
-    Err(format!("the key sees no public zone for {}", t.name))
+    Err(format!("the key sees no public zone for {name}"))
 }
 
 /// The values the name has now, and their TTL.
 fn values(t: &Task, zone: &str) -> Result<(Vec<String>, String), String> {
     let q = format!("maxitems=1&name={}&type=TXT", t.name);
-    let xml = call(t, "GET", &format!("/hostedzone/{zone}/rrset"), &q, "")?;
+    let xml = call(&who(t), "GET", &format!("/hostedzone/{zone}/rrset"), &q, "")?;
     let sets = inside(&xml, "ResourceRecordSet");
     // it answers with the next one if there is none
     let same = |s: &&&str| {
@@ -153,26 +167,32 @@ fn values(t: &Task, zone: &str) -> Result<(Vec<String>, String), String> {
     })
 }
 
-fn change(t: &Task, zone: &str, action: &str, v: &[String], ttl: &str) -> Result<(), String> {
+fn change(
+    t: &Who,
+    zone: &str,
+    action: &str,
+    (name, kind): (&str, &str),
+    v: &[String],
+    ttl: &str,
+) -> Result<(), String> {
     let recs: String = v
         .iter()
         .map(|v| format!("<ResourceRecord><Value>{v}</Value></ResourceRecord>"))
         .collect();
     let body = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><ChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"><ChangeBatch><Changes><Change><Action>{action}</Action><ResourceRecordSet><Name>{}.</Name><Type>TXT</Type><TTL>{ttl}</TTL><ResourceRecords>{recs}</ResourceRecords></ResourceRecordSet></Change></Changes></ChangeBatch></ChangeResourceRecordSetsRequest>",
-        t.name
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><ChangeResourceRecordSetsRequest xmlns=\"https://route53.amazonaws.com/doc/2013-04-01/\"><ChangeBatch><Changes><Change><Action>{action}</Action><ResourceRecordSet><Name>{name}.</Name><Type>{kind}</Type><TTL>{ttl}</TTL><ResourceRecords>{recs}</ResourceRecords></ResourceRecordSet></Change></Changes></ChangeBatch></ChangeResourceRecordSetsRequest>"
     );
     call(t, "POST", &format!("/hostedzone/{zone}/rrset/"), "", &body).map(|_| ())
 }
 
 impl Dns for Route53 {
     fn present(t: &Task) -> Result<Value, String> {
-        let zone = zone(t)?;
+        let zone = zone(&who(t), &t.name, &t.zones())?;
         let ours = format!("\"{}\"", t.value);
         let (mut v, ttl) = values(t, &zone)?;
         if !v.contains(&ours) {
             v.push(ours);
-            change(t, &zone, "UPSERT", &v, &ttl)?;
+            change(&who(t), &zone, "UPSERT", (&t.name, "TXT"), &v, &ttl)?;
         }
         Ok(json!(zone))
     }
@@ -184,16 +204,28 @@ impl Dns for Route53 {
         let rest: Vec<String> = v.iter().filter(|v| **v != ours).cloned().collect();
         match (rest.is_empty(), rest.len() == v.len()) {
             (_, true) => Ok(()), // gone already
-            (true, _) => change(t, zone, "DELETE", &v, &ttl),
-            _ => change(t, zone, "UPSERT", &rest, &ttl),
+            (true, _) => change(&who(t), zone, "DELETE", (&t.name, "TXT"), &v, &ttl),
+            _ => change(&who(t), zone, "UPSERT", (&t.name, "TXT"), &rest, &ttl),
         }
+    }
+}
+
+impl Address for Route53 {
+    fn address(p: &Point) -> Result<(), String> {
+        let w = Who {
+            args: &p.args,
+            now: p.now,
+        };
+        let zone = zone(&w, &p.name, &p.zones())?;
+        let at = (p.name.as_str(), p.kind.as_str());
+        change(&w, &zone, "UPSERT", at, std::slice::from_ref(&p.ip), "60")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nginr_plugin::test::{serve, task};
+    use nginr_plugin::test::{point, serve, task};
     use std::{cell::RefCell, rc::Rc};
 
     /// The example in the documentation of Signature Version 4.
@@ -215,9 +247,35 @@ mod tests {
             ("x-amz-date", "20150830T123600Z"),
         ];
         let q = "Action=ListUsers&Version=2010-05-08";
-        let a = sign(&t, ("us-east-1", "iam"), ("GET", "/", q), &headers, "");
+        let a = sign(
+            &who(&t),
+            ("us-east-1", "iam"),
+            ("GET", "/", q),
+            &headers,
+            "",
+        );
         let want = "5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7";
         assert!(a.ends_with(want), "{a}");
+    }
+
+    #[test]
+    fn an_address() {
+        serve(|r| {
+            if r["method"] == "GET" {
+                let z = "<HostedZone><Id>/hostedzone/Z</Id><Name>example.com.</Name><Config><PrivateZone>false</PrivateZone></Config></HostedZone>";
+                return (200, z.into());
+            }
+            let b = r["body"].as_str().unwrap();
+            let got = [
+                inside(b, "Action")[0],
+                inside(b, "Name")[0],
+                inside(b, "Type")[0],
+                inside(b, "Value")[0],
+            ];
+            assert_eq!(got, ["UPSERT", "example.com.", "AAAA", "2001:db8::1"]);
+            (200, String::new())
+        });
+        Route53::address(&point("example.com", "2001:db8::1", &["ID", "secret"])).unwrap();
     }
 
     #[test]

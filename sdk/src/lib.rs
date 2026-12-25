@@ -1,32 +1,39 @@
-//! Write a DNS plugin for nginr. Experimental, the interface may still change.
+//! Write a plugin for nginr. Experimental, the interface may still change.
 //!
-//! ```ignore
-//! use nginr_plugin::{Dns, Task, Value, fetch, json};
+//! A plugin does one or more things, each a trait.
+//!
+//! | `does` | Trait | In the Nginrfile |
+//! |---|---|---|
+//! | `dns` | [`Dns`] | `tls { dns example <api token> }` |
+//! | `address` | [`Address`] | `dynamic_dns example <api token>` |
+//! | `addresses` | [`Addresses`] | `trusted_proxies example`, `deny example` |
+//! | `http` | [`Http`] | `plugin example <arguments> { <options> }` |
+//!
+//! ```
+//! use nginr_plugin::{Addresses, fetch};
 //!
 //! pub struct Example;
-//! nginr_plugin::dns!(Example {
+//! nginr_plugin::plugin!(Example {
 //!     name: "example",
-//!     about: "DNS records at Example",
-//!     hosts: ["api.example.com"],
-//!     args: ["api token"],
-//!     wait: 30,
+//!     about: "Addresses of Example",
+//!     does: [addresses],
+//!     hosts: ["www.example.com"],
 //! });
 //!
-//! impl Dns for Example {
-//!     fn present(t: &Task) -> Result<Value, String> {
-//!         let r = fetch("POST", "https://api.example.com/txt", &[], &t.value)?;
-//!         r.ok()?;
-//!         Ok(json!("whatever cleanup needs"))
-//!     }
-//!     fn cleanup(t: &Task, state: Value) -> Result<(), String> {
-//!         Ok(())
+//! impl Addresses for Example {
+//!     fn addresses() -> Result<Vec<String>, String> {
+//!         let r = fetch("GET", "https://www.example.com/ips.txt", &[], "")?.ok()?;
+//!         Ok(r.body.lines().map(str::to_string).collect())
 //!     }
 //! }
 //! ```
 //!
-//! A plugin can only reach its `hosts`, over HTTPS. Everything else is closed to it.
+//! A plugin can only reach its `hosts`, over HTTPS. `{issuer}` in there is the host in the
+//! argument named `issuer`. Everything else is closed to it. An `http` plugin that needs
+//! `paths` of its own gets them even if a matcher sends it only some requests.
 
 pub use serde_json::{self, Value, json};
+use std::collections::BTreeMap;
 
 /// The TXT record to set.
 #[derive(Debug, Clone)]
@@ -49,11 +56,134 @@ impl Task {
     }
 }
 
+/// Where a name should point.
+#[derive(Debug, Clone)]
+pub struct Point {
+    /// Such as `home.example.com`, or `*.example.com`.
+    pub name: String,
+    pub ip: String,
+    /// `A` or `AAAA`
+    pub kind: String,
+    pub args: Vec<String>,
+    pub now: u64,
+}
+
+impl Point {
+    /// The zones the name may be in, the longest first, each with the rest of the name. The
+    /// first one is the name itself with an empty rest.
+    pub fn zones(&self) -> Vec<(&str, &str)> {
+        let dots = self.name.match_indices('.');
+        let cut = dots.map(|(i, _)| (&self.name[i + 1..], &self.name[..i]));
+        let all = std::iter::once((self.name.as_str(), "")).chain(cut);
+        all.filter(|(zone, _)| zone.contains('.') && !zone.starts_with('*'))
+            .collect()
+    }
+}
+
+/// What a client asks for. The body stays with nginr.
+#[derive(Debug, Clone, Default)]
+pub struct Request {
+    pub method: String,
+    pub scheme: String,
+    pub host: String,
+    pub path: String,
+    pub query: String,
+    /// The address of the client, also behind a trusted proxy.
+    pub client: String,
+    /// Names in lower case. More than one value is joined by a comma.
+    pub headers: BTreeMap<String, String>,
+    pub args: Vec<String>,
+    /// What is written in the braces, by name. More than one line with a name is one list.
+    pub options: BTreeMap<String, Vec<String>>,
+    pub now: u64,
+    /// 32 random bytes in hex, new for each request.
+    pub random: String,
+}
+
+impl Request {
+    pub fn header(&self, name: &str) -> &str {
+        self.headers.get(name).map_or("", String::as_str)
+    }
+    pub fn option(&self, name: &str) -> &[String] {
+        self.options.get(name).map_or(&[], Vec::as_slice)
+    }
+    /// `(name, value)` of each cookie.
+    pub fn cookies(&self) -> impl Iterator<Item = (&str, &str)> {
+        let all = self.header("cookie").split(';');
+        all.filter_map(|c| c.trim().split_once('='))
+    }
+}
+
+/// What becomes of a request.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Verdict {
+    /// Goes on, with these headers set and these removed first.
+    Pass {
+        set: Vec<(String, String)>,
+        remove: Vec<String>,
+    },
+    Answer {
+        status: u16,
+        headers: Vec<(String, String)>,
+        body: String,
+    },
+}
+
+impl Verdict {
+    pub fn pass() -> Verdict {
+        Verdict::Pass {
+            set: Vec::new(),
+            remove: Vec::new(),
+        }
+    }
+
+    fn json(self) -> Value {
+        let group = |h: Vec<(String, String)>| {
+            let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            for (k, v) in h {
+                out.entry(k).or_default().push(v);
+            }
+            out
+        };
+        match self {
+            Verdict::Pass { set, remove } => json!({"set": group(set), "remove": remove}),
+            Verdict::Answer {
+                status,
+                headers,
+                body,
+            } => json!({"status": status, "headers": group(headers), "body": body}),
+        }
+    }
+}
+
+/// TXT records, for certificates.
 pub trait Dns {
     /// Add the record and leave others with the same name alone: a certificate for a name
     /// and one for its wildcard use the same one. What it returns is given to `cleanup`.
     fn present(task: &Task) -> Result<Value, String>;
     fn cleanup(task: &Task, state: Value) -> Result<(), String>;
+}
+
+/// Point a name somewhere, and nowhere else of that kind. Leaves other kinds alone.
+pub trait Address {
+    fn address(point: &Point) -> Result<(), String>;
+}
+
+/// A list of networks, asked for twice a day.
+pub trait Addresses {
+    fn addresses() -> Result<Vec<String>, String>;
+}
+
+/// Look at requests. Asked for each one, so be quick. Statics keep what they hold for a
+/// while, but there is more than one copy of the plugin.
+pub trait Http {
+    /// Asked once with only `args` and `options` when the config is loaded. An error is
+    /// shown to whoever wrote it. `fetch` does not work yet.
+    fn check(_config: &Request) -> Result<(), String> {
+        Ok(())
+    }
+    /// An error keeps the client out and ends up in the log.
+    fn request(request: &Request) -> Result<Verdict, String>;
 }
 
 #[derive(Debug, Clone)]
@@ -134,33 +264,90 @@ pub mod wasm {
         unsafe { Vec::from_raw_parts(ptr, len, len) }
     }
 
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn free(ptr: usize, len: usize) {
+        drop(unsafe { take((ptr as u64) << 32 | len as u64) });
+    }
+
     /// # Safety
     /// As for [`take`].
-    pub unsafe fn call(
-        ptr: usize,
-        len: usize,
-        f: fn(&Task, Value) -> Result<Value, String>,
-    ) -> u64 {
+    pub unsafe fn call(ptr: usize, len: usize, f: fn(Value) -> Result<Value, String>) -> u64 {
         let input = unsafe { take((ptr as u64) << 32 | len as u64) };
-        let mut v: Value = serde_json::from_slice(&input).unwrap_or_default();
-        let state = v["state"].take();
-        let out = match f(&task(&v), state) {
+        let out = match f(serde_json::from_slice(&input).unwrap_or_default()) {
             Ok(v) => json!({"ok": v}),
             Err(e) => json!({"err": e}),
         };
         let out = Box::leak(out.to_string().into_bytes().into_boxed_slice());
         (out.as_ptr() as u64) << 32 | out.len() as u64
     }
+}
 
+/// From what nginr sends to the traits and back.
+#[doc(hidden)]
+pub mod glue {
+    use super::*;
+
+    fn text(v: &Value) -> String {
+        v.as_str().unwrap_or("").to_string()
+    }
+    fn list(v: &Value) -> Vec<String> {
+        v.as_array().into_iter().flatten().map(text).collect()
+    }
+    fn map<T>(v: &Value, f: fn(&Value) -> T) -> BTreeMap<String, T> {
+        let all = v.as_object().into_iter().flatten();
+        all.map(|(k, v)| (k.clone(), f(v))).collect()
+    }
+    fn now(v: &Value) -> u64 {
+        v["now"].as_u64().unwrap_or(0)
+    }
     fn task(v: &Value) -> Task {
-        let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
-        let args = v["args"].as_array().into_iter().flatten();
         Task {
-            name: text("name"),
-            value: text("value"),
-            args: args.map(|a| a.as_str().unwrap_or("").to_string()).collect(),
-            now: v["now"].as_u64().unwrap_or(0),
+            name: text(&v["name"]),
+            value: text(&v["value"]),
+            args: list(&v["args"]),
+            now: now(v),
         }
+    }
+    fn req(v: &Value) -> Request {
+        Request {
+            method: text(&v["method"]),
+            scheme: text(&v["scheme"]),
+            host: text(&v["host"]),
+            path: text(&v["path"]),
+            query: text(&v["query"]),
+            client: text(&v["client"]),
+            headers: map(&v["headers"], text),
+            args: list(&v["args"]),
+            options: map(&v["options"], list),
+            now: now(v),
+            random: text(&v["random"]),
+        }
+    }
+
+    pub fn present<T: Dns>(v: Value) -> Result<Value, String> {
+        T::present(&task(&v))
+    }
+    pub fn cleanup<T: Dns>(v: Value) -> Result<Value, String> {
+        T::cleanup(&task(&v), v["state"].clone()).map(|_| Value::Null)
+    }
+    pub fn address<T: Address>(v: Value) -> Result<Value, String> {
+        let p = Point {
+            name: text(&v["name"]),
+            ip: text(&v["ip"]),
+            kind: text(&v["type"]),
+            args: list(&v["args"]),
+            now: now(&v),
+        };
+        T::address(&p).map(|_| Value::Null)
+    }
+    pub fn addresses<T: Addresses>(_: Value) -> Result<Value, String> {
+        T::addresses().map(|a| json!(a))
+    }
+    pub fn check<T: Http>(v: Value) -> Result<Value, String> {
+        T::check(&req(&v)).map(|_| Value::Null)
+    }
+    pub fn request<T: Http>(v: Value) -> Result<Value, String> {
+        T::request(&req(&v)).map(Verdict::json)
     }
 }
 
@@ -190,6 +377,16 @@ pub mod test {
         })
     }
 
+    pub fn point(name: &str, ip: &str, args: &[&str]) -> Point {
+        Point {
+            name: name.into(),
+            ip: ip.into(),
+            kind: if ip.contains(':') { "AAAA" } else { "A" }.into(),
+            args: args.iter().map(|a| a.to_string()).collect(),
+            now: 1_440_938_160,
+        }
+    }
+
     pub fn task(name: &str, value: &str, args: &[&str]) -> Task {
         Task {
             name: name.into(),
@@ -200,22 +397,30 @@ pub mod test {
     }
 }
 
-/// Make a plugin of a type that is [`Dns`].
+/// Make a plugin of a type, see the top of this page.
 #[macro_export]
-macro_rules! dns {
-    ($t:ty {
+macro_rules! plugin {
+    ($t:ident {
         name: $name:literal,
         about: $about:literal,
-        hosts: [$host0:literal $(, $host:literal)* $(,)?],
-        args: [$arg0:literal $(, $arg:literal)* $(,)?],
-        wait: $wait:literal $(,)?
+        does: [$($does:ident),+ $(,)?],
+        hosts: [$($host:literal),+ $(,)?]
+        $(, args: [$($arg:literal),+ $(,)?])?
+        $(, options: [$($option:literal),+ $(,)?])?
+        $(, paths: [$($path:literal),+ $(,)?])?
+        $(, wait: $wait:literal)?
+        $(,)?
     }) => {
         #[cfg(target_arch = "wasm32")]
         const _: () = {
             const ABOUT: &str = concat!(
                 "{\"api\":1,\"name\":\"", $name, "\",\"version\":\"", env!("CARGO_PKG_VERSION"),
-                "\",\"about\":\"", $about, "\",\"hosts\":[\"", $host0, "\"", $(",\"", $host, "\"",)*
-                "],\"args\":[\"", $arg0, "\"", $(",\"", $arg, "\"",)* "],\"wait\":", $wait, "}"
+                "\",\"about\":\"", $about, "\"",
+                $(",\"args\":", $crate::list!($($arg),+),)?
+                $(",\"options\":", $crate::list!($($option),+),)?
+                $(",\"paths\":", $crate::list!($($path),+),)?
+                $(",\"wait\":", $wait,)?
+                ",\"hosts\":", $crate::list!($($host),+), "}"
             );
             #[used]
             #[unsafe(link_section = "nginr")]
@@ -227,20 +432,37 @@ macro_rules! dns {
                 }
                 out
             };
-
-            #[unsafe(no_mangle)]
-            unsafe extern "C" fn present(ptr: usize, len: usize) -> u64 {
-                unsafe { $crate::wasm::call(ptr, len, |t, _| <$t as $crate::Dns>::present(t)) }
-            }
-            #[unsafe(no_mangle)]
-            unsafe extern "C" fn cleanup(ptr: usize, len: usize) -> u64 {
-                unsafe {
-                    $crate::wasm::call(ptr, len, |t, state| {
-                        <$t as $crate::Dns>::cleanup(t, state).map(|_| $crate::Value::Null)
-                    })
-                }
-            }
+            $($crate::export!($does $t);)+
         };
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! list {
+    ($first:literal $(, $more:literal)*) => {
+        concat!("[\"", $first, "\"" $(, ",\"", $more, "\"")*, "]")
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! export {
+    (dns $t:ident) => {
+        $crate::export!(@ present $t);
+        $crate::export!(@ cleanup $t);
+    };
+    (address $t:ident) => { $crate::export!(@ address $t); };
+    (addresses $t:ident) => { $crate::export!(@ addresses $t); };
+    (http $t:ident) => {
+        $crate::export!(@ check $t);
+        $crate::export!(@ request $t);
+    };
+    (@ $f:ident $t:ident) => {
+        #[unsafe(no_mangle)]
+        unsafe extern "C" fn $f(ptr: usize, len: usize) -> u64 {
+            unsafe { $crate::wasm::call(ptr, len, $crate::glue::$f::<$t>) }
+        }
     };
 }
 

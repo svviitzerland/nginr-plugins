@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "base64"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
+
+[[package]]
 name = "block-buffer"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -16,6 +22,13 @@ name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "cloudflare-ips"
+version = "0.1.0"
+dependencies = [
+ "nginr-plugin",
+]
 
 [[package]]
 name = "cpufeatures"
@@ -48,6 +61,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "duckdns"
+version = "0.1.0"
+dependencies = [
+ "nginr-plugin",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -59,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "hetzner"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nginr-plugin",
 ]
@@ -93,16 +113,26 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "netcup"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nginr-plugin",
 ]
 
 [[package]]
 name = "nginr-plugin"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "oidc"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "hmac",
+ "nginr-plugin",
+ "sha2",
 ]
 
 [[package]]
@@ -125,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "route53"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hmac",
  "nginr-plugin",
@@ -183,6 +213,13 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "digest",
+]
+
+[[package]]
+name = "spamhaus-drop"
+version = "0.1.0"
+dependencies = [
+ "nginr-plugin",
 ]
 
 [[package]]

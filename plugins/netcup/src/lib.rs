@@ -1,20 +1,21 @@
 //! netcup, through the CCP API. Its name servers take up to 15 minutes to show a new record.
 
-use nginr_plugin::{Dns, Task, Value, fetch, json};
+use nginr_plugin::{Address, Dns, Point, Task, Value, fetch, json};
 
 const API: &str = "https://ccp.netcup.net/run/webservice/servers/endpoint.php?JSON";
 
 pub struct Netcup;
-nginr_plugin::dns!(Netcup {
+nginr_plugin::plugin!(Netcup {
     name: "netcup",
     about: "DNS records at netcup",
+    does: [dns, address],
     hosts: ["ccp.netcup.net"],
     args: ["customer number", "api key", "api password"],
     wait: 900,
 });
 
-fn call(t: &Task, action: &str, session: &str, more: Value) -> Result<Value, String> {
-    let mut param = json!({"customernumber": t.args[0], "apikey": t.args[1]});
+fn call(args: &[String], action: &str, session: &str, more: Value) -> Result<Value, String> {
+    let mut param = json!({"customernumber": args[0], "apikey": args[1]});
     if !session.is_empty() {
         param["apisessionid"] = json!(session);
     }
@@ -32,27 +33,27 @@ fn call(t: &Task, action: &str, session: &str, more: Value) -> Result<Value, Str
 }
 
 /// Do something in a session, and end it whatever happens.
-fn session<T>(t: &Task, f: impl Fn(&str) -> Result<T, String>) -> Result<T, String> {
-    let v = call(t, "login", "", json!({"apipassword": t.args[2]}))?;
+fn session<T>(args: &[String], f: impl Fn(&str) -> Result<T, String>) -> Result<T, String> {
+    let v = call(args, "login", "", json!({"apipassword": args[2]}))?;
     let id = v["apisessionid"].as_str().ok_or("login: no session")?;
     let r = f(id);
-    let _ = call(t, "logout", id, Value::Null);
+    let _ = call(args, "logout", id, Value::Null);
     r
 }
 
 impl Dns for Netcup {
     fn present(t: &Task) -> Result<Value, String> {
-        session(t, |id| {
+        session(&t.args, |id| {
             let mut last = String::new();
             for (zone, name) in t.zones() {
-                if let Err(e) = call(t, "infoDnsZone", id, json!({"domainname": zone})) {
+                if let Err(e) = call(&t.args, "infoDnsZone", id, json!({"domainname": zone})) {
                     last = e;
                     continue;
                 }
                 // what is not named here stays as it is
                 let rec = json!([{"hostname": name, "type": "TXT", "destination": t.value}]);
                 let set = json!({"domainname": zone, "dnsrecordset": {"dnsrecords": rec}});
-                call(t, "updateDnsRecords", id, set)?;
+                call(&t.args, "updateDnsRecords", id, set)?;
                 return Ok(json!(zone));
             }
             Err(format!("the account has no zone for {} ({last})", t.name))
@@ -60,8 +61,8 @@ impl Dns for Netcup {
     }
 
     fn cleanup(t: &Task, zone: Value) -> Result<(), String> {
-        session(t, |id| {
-            let v = call(t, "infoDnsRecords", id, json!({"domainname": zone}))?;
+        session(&t.args, |id| {
+            let v = call(&t.args, "infoDnsRecords", id, json!({"domainname": zone}))?;
             let all = v["dnsrecords"].as_array().into_iter().flatten();
             let name = zone.as_str().and_then(|z| t.name.strip_suffix(z));
             let name = name.unwrap_or("").trim_end_matches('.');
@@ -79,7 +80,40 @@ impl Dns for Netcup {
                 return Ok(());
             }
             let set = json!({"domainname": zone, "dnsrecordset": {"dnsrecords": ours}});
-            call(t, "updateDnsRecords", id, set).map(|_| ())
+            call(&t.args, "updateDnsRecords", id, set).map(|_| ())
+        })
+    }
+}
+
+impl Address for Netcup {
+    fn address(p: &Point) -> Result<(), String> {
+        session(&p.args, |id| {
+            let mut last = String::new();
+            for (zone, name) in p.zones() {
+                let at = json!({"domainname": zone});
+                if let Err(e) = call(&p.args, "infoDnsZone", id, at.clone()) {
+                    last = e;
+                    continue;
+                }
+                let name = if name.is_empty() { "@" } else { name };
+                let v = call(&p.args, "infoDnsRecords", id, at)?;
+                let all = v["dnsrecords"].as_array().into_iter().flatten();
+                let same = |r: &&Value| r["type"] == p.kind.as_str() && r["hostname"] == name;
+                let mut recs: Vec<Value> = all.filter(same).cloned().collect();
+                // the first one is changed, there should be no others
+                match recs.as_mut_slice() {
+                    [] => recs.push(json!({"hostname": name, "type": p.kind, "destination": p.ip})),
+                    [one] if one["destination"] == p.ip.as_str() => return Ok(()),
+                    [one, more @ ..] => {
+                        one["destination"] = json!(p.ip);
+                        more.iter_mut()
+                            .for_each(|r| r["deleterecord"] = json!(true));
+                    }
+                }
+                let set = json!({"domainname": zone, "dnsrecordset": {"dnsrecords": recs}});
+                return call(&p.args, "updateDnsRecords", id, set).map(|_| ());
+            }
+            Err(format!("the account has no zone for {} ({last})", p.name))
         })
     }
 }
@@ -88,7 +122,7 @@ impl Dns for Netcup {
 mod tests {
     use super::*;
     use nginr_plugin::serde_json::from_str;
-    use nginr_plugin::test::{serve, task};
+    use nginr_plugin::test::{point, serve, task};
     use std::{cell::RefCell, rc::Rc};
 
     #[test]
@@ -137,6 +171,8 @@ mod tests {
                         let mut a = all.borrow_mut();
                         if r["deleterecord"] == true {
                             a.retain(|x| x["id"] != r["id"]);
+                        } else if let Some(x) = a.iter_mut().find(|x| x["id"] == r["id"]) {
+                            *x = r.clone();
                         } else {
                             let mut r = r.clone();
                             r["id"] = json!("2");
@@ -154,6 +190,15 @@ mod tests {
         Netcup::cleanup(&t, state).unwrap();
         assert_eq!(recs.borrow().len(), 1);
         assert_eq!(recs.borrow()[0]["destination"], "other");
+        for ip in ["192.0.2.1", "192.0.2.2", "192.0.2.2"] {
+            Netcup::address(&point("example.com", ip, &["1", "k", "pw"])).unwrap();
+            let r = recs.borrow().last().unwrap().clone();
+            assert_eq!(
+                (&r["hostname"], &r["destination"]),
+                (&json!("@"), &json!(ip))
+            );
+            assert_eq!(recs.borrow().len(), 2);
+        }
         let t = task("_acme-challenge.other.org", "v", &["1", "k", "pw"]);
         assert!(Netcup::present(&t).unwrap_err().contains("no zone"));
         let t = task("_acme-challenge.example.com", "v", &["1", "k", "no"]);
