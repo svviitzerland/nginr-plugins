@@ -1,6 +1,6 @@
 # nginr plugins
 
-Plugins for [nginr](https://github.com/svviitzerland/nginr). Experimental, things may still change.
+Plugins for [nginr](https://github.com/svviitzerland/nginr). Experimental, things may still change. They need a version of nginr after 0.3.1.
 
 ```sh
 sudo nginr add oidc       # install or update
@@ -20,7 +20,7 @@ sudo nginr remove oidc
 | [`route53`](plugins/route53) | DNS at Amazon Route 53 |
 | [`spamhaus-drop`](plugins/spamhaus-drop) | Networks run by criminals, to block them |
 
-`nginr add` shows what to write in your config. The [guide](https://github.com/svviitzerland/nginr/blob/main/docs/plugins.md) has examples.
+Click a plugin for its setup and an example.
 
 Plugins that need an account are not tested with a real one (yet). If you use one, [tell us](https://github.com/svviitzerland/nginr-plugins/issues) how it went.
 
@@ -42,4 +42,4 @@ nginr add target/wasm32-unknown-unknown/release/duckdns.wasm
 
 Then open a pull request. Your plugin can live here in `plugins/`, or in your own repository with an entry in [index.json](index.json), which `python3 index.py <folder>` prints for you.
 
-Other languages work too, see [the interface](https://github.com/svviitzerland/nginr/blob/main/docs/plugins.md#write-one).
+Other languages work too, see [the interface](INTERFACE.md).
