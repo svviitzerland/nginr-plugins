@@ -24,6 +24,13 @@ jobs:
       - name: Build
         run: |
           name="${GITHUB_REF_NAME%-*}"
+          if [ "$name" = ui ]; then
+            cd ui
+            [ "$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME##*-}" ]
+            npm ci --ignore-scripts && npm run build
+            mkdir ../dist && cp dist/ui.wasm ../dist/
+            exit
+          fi
           grep -qx "version = \"${GITHUB_REF_NAME##*-}\"" "plugins/$name/Cargo.toml"
           cargo test --locked -p "$name"
           cargo build --release --locked --target wasm32-unknown-unknown -p "$name"
