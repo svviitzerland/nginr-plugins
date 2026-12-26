@@ -14,11 +14,7 @@
   let several = $derived(kind === "proxy" && ways.length > 0 && words(to).length > 1);
   // these are made on the server, and where they lead is only changed there
   const fixed = o.kind === "files" || o.kind === "stream" || o.kind === "ui";
-  // what goes into a tunnel: a website, or a port for anything else
-  let way = $state("web");
-  let tunnel = $state(tunnels?.[0]?.name ?? "");
-  let opens = $state("");
-  let port = $derived(o.kind === "stream" || (kind === "tunnel" && way !== "web"));
+  const port = o.kind === "stream";
   let port_of_app = $state("3000");
   let made = $state.raw(null);
   let firewall = $state(o.firewall);
@@ -50,13 +46,6 @@
     return { key: `export NGINR_TUNNEL_KEY=${key}`, run: `nginr tunnel ${server}${as} --to localhost:${port_of_app}` };
   }
   async function run() {
-    if (kind === "tunnel" && way !== "web") {
-      if (!tunnel) throw new Error("Add a website behind the router first, then its ports.");
-      await ask("POST", "/sites", { address: `${way}/:${opens}`, kind: "stream", to: [`tunnel/${tunnel}/${opens}`], allow: words(allow) });
-      made = { more: `${way === "udp" ? "--udp" : "--to"} ${opens}=localhost:${port_of_app}` };
-      saved();
-      return false;
-    }
     const router = kind === "tunnel";
     const r = await ask("POST", "/sites", {
       address, kind: router ? "proxy" : kind, firewall, rate: rate.trim(), off: !on,
@@ -85,16 +74,10 @@
 
 {#if made}
 <Modal title="Now connect your app" save="I have copied it" {close}>
-  {#if made.more}
-  <p class="muted">Add this to the <code>nginr tunnel</code> command on the machine with your app, and start it again.</p>
-  <Copy text={made.more} />
-  <p class="muted">The port is open now. If this server has a firewall, open it there too.</p>
-  {:else}
   <p class="muted">Run this on the machine with your app, where nginr is installed too. The key is shown only this once.</p>
   <Copy text={made.key} />
   <Copy text={made.run} />
   <p class="muted">The site is online as soon as it says connected.</p>
-  {/if}
 </Modal>
 {:else}
 <Modal title={old ? old.address : "Add a site"} save={old ? "Save" : "Add site"} {run} remove={old && remove} {close}>
@@ -103,12 +86,6 @@
   {:else}
     <fieldset class="field"><legend>What is it</legend>
       <div class="pick">{#each Object.entries(kinds) as [k, t] (k)}<button type="button" aria-pressed={kind === k} onclick={() => (kind = k)}>{t}</button>{/each}</div>
-    </fieldset>
-  {/if}
-  {#if kind === "tunnel"}
-    <fieldset class="field"><legend>What goes through</legend>
-      <div class="pick">{#each [["web", "A website"], ["tcp", "TCP"], ["udp", "UDP"]] as [k, t] (k)}<button type="button" aria-pressed={way === k} onclick={() => (way = k)}>{t}</button>{/each}</div>
-      {#if way === "tcp"}<small>For SSH, databases and some games.</small>{:else if way === "udp"}<small>For WireGuard, DNS and most games.</small>{/if}
     </fieldset>
   {/if}
   {#if !port}<label class="field"><span>Address</span><input required placeholder="app.example.com" autocapitalize="off" spellcheck="false" bind:value={address} /><small>The name has to point at this server. The certificate comes by itself.</small></label>{/if}
@@ -123,18 +100,6 @@
         {#if balance === "smart"}<small>Each goes to the copy that answers soonest.</small>{/if}
       </fieldset>
     {/if}
-  {:else if kind === "tunnel" && port}
-    {#if tunnels.length}
-      <fieldset class="field"><legend>Through which tunnel</legend>
-        <div class="pick">{#each tunnels as t (t.name)}<button type="button" aria-pressed={tunnel === t.name} onclick={() => (tunnel = t.name)}>{t.name}</button>{/each}</div>
-      </fieldset>
-      <div class="two">
-        <label class="field"><span>Port on this server</span><input required inputmode="numeric" pattern="[0-9]+" placeholder="2222" bind:value={opens} /></label>
-        <label class="field"><span>Port of the app</span><input required inputmode="numeric" pattern="[0-9]+" bind:value={port_of_app} /><small>On its own machine</small></label>
-      </div>
-    {:else}
-      <p class="muted">There is no tunnel yet. Add a website behind the router first, then its ports.</p>
-    {/if}
   {:else if kind === "tunnel"}
     <label class="field"><span>Port of the app on its machine</span><input required inputmode="numeric" pattern="[0-9]+" bind:value={port_of_app} /><small>The app connects to this server, so no port has to be open there. After this you get the command to run.</small></label>
   {:else if fixed && o.to.length}
@@ -143,7 +108,7 @@
     <label class="field"><span>Send visitors to</span><input required placeholder="https://example.com" autocapitalize="off" spellcheck="false" bind:value={to} /></label>
   {/if}
   {#if port}
-    <label class="field"><span>Only these networks</span><input placeholder="Everybody" autocapitalize="off" spellcheck="false" bind:value={allow} /><small>Such as 10.0.0.0/8. Without it the port is open to all.</small></label>
+    <label class="field"><span>Only these networks</span><input placeholder="Everybody" autocapitalize="off" spellcheck="false" bind:value={allow} /><small>Such as 10.0.0.0/8</small></label>
   {:else}
   <details open={!!(o.login || o.firewall || o.allow.length || o.rate)}>
     <summary>Protection</summary>
