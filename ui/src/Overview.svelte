@@ -6,10 +6,14 @@
 </script>
 
 <script>
+  import Apps from "./Apps.svelte";
+  import More from "./More.svelte";
   import { app, ask, num, time } from "./lib.svelte.js";
 
   const EVERY = 2000;
   const KEEP = 180000;
+  const FEW = 3;
+  const SHORT = 10;
   let now = $state.raw(null);
   let line = $state.raw(past);
   let ai = $state.raw(null);
@@ -49,10 +53,14 @@
   });
 
   // also one that has never answered, and is given another try every few seconds
-  const dead = (u) => !u.healthy || u.passive_down || (u.fails > 0 && !u.last_latency_ms);
+  // tcp has no time to an answer and counts only what got through, http counts every try and
+  // notes the time of some
+  const never = (u) => u.fails > 0 && !u.last_latency_ms && u.answer_ms == null && (u.address.startsWith("http") ? u.fails >= u.total_requests : !u.total_requests);
+  const dead = (u) => !u.healthy || u.passive_down || never(u);
   let down = $derived(now?.upstreams.filter(dead) ?? []);
   let locked = $derived(ai?.providers.filter((p) => p.trouble) ?? []);
-  const bare = (s) => s.replaceAll('http://', '').replaceAll('https://', '');
+  const bare = (s) => s.replaceAll("http://", "").replaceAll("https://", "").replace(/^unix\/(?=\/)/, "");
+  let every = $state(false);
   let sites = $derived(
     (now?.sites ?? [])
       .filter((s) => !s.name.startsWith("redirect "))
@@ -76,9 +84,10 @@
 
   {#if down.length || locked.length}
     <ul class="card rows alarm">
-      {#each down as u (u.address)}
-        <li><div class="main"><b>{u.address}</b><p>nginr can not reach it. Is the app running?</p></div><span class="tag bad">Down</span></li>
+      {#each down.slice(0, FEW) as u (u.address)}
+        <li><div class="main"><b>{bare(u.address)}</b><p>nginr can not reach it. Is the app running?</p></div><span class="tag bad">Down</span></li>
       {/each}
+      {#if down.length > FEW}<li class="muted">{down.length - FEW} more below</li>{/if}
       {#each locked as p (p.name)}
         <li><div class="main"><b>{p.name}</b><p>{p.trouble}</p></div><a class="btn plain small" href="#ai">Fix it</a></li>
       {/each}
@@ -105,17 +114,20 @@
     </dl>
   </section>
 
+  {#if now.upstreams.length}<Apps apps={now.upstreams} {dead} {bare} />{/if}
+
   <section class="part">
     <div class="head"><h2>Your sites</h2><a class="btn plain small" href="#sites">All sites</a></div>
-    <div class="card scroll">
+    <div class="card list">
       <table>
         <thead><tr><th>Site</th><th>Requests</th><th>Errors</th><th>Time on average</th></tr></thead>
         <tbody>
-          {#each sites as s (s.name)}
-            <tr><td>{s.name}</td><td class="num">{num(s.all)}</td><td class={["num", s.bad && "bad"]}>{num(s.bad)}</td><td class="num">{s.all ? `${num(s.ms / s.all)} ms` : ""}</td></tr>
+          {#each every ? sites : sites.slice(0, SHORT) as s (s.name)}
+            <tr><td>{s.name}</td><td class="num" data-name="Requests">{num(s.all)}</td><td class={["num", s.bad && "bad"]} data-name="Errors">{num(s.bad)}</td><td class="num" data-name="Time">{s.all ? `${num(s.ms / s.all)} ms` : ""}</td></tr>
           {/each}
         </tbody>
       </table>
+      {#if sites.length > SHORT}<More count={sites.length} bind:all={every} />{/if}
     </div>
   </section>
 

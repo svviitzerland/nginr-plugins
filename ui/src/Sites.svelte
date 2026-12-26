@@ -23,6 +23,7 @@
     // a new certificate takes a few seconds
     setTimeout(load, 6000);
   };
+  const from = { config: "Nginrfile", docker: "Container", kubernetes: "Kubernetes", nomad: "Nomad" };
   const goes = (s) => (s.kind === "ai" ? "Your AI providers" : s.kind === "redirect" ? `Sends visitors to ${s.to[0]}` : s.to.join(", "));
 </script>
 
@@ -60,17 +61,17 @@
 
   {#if all.others.length}
     <section class="part">
-      <div class="head"><div><h2>From the server</h2><p>These are in the Nginrfile or belong to containers. They are changed there.</p></div></div>
+      <div class="head"><div><h2>From the server</h2><p>These come from the Nginrfile or from where your apps run. They are changed there.</p></div></div>
       <ul class="card rows">
         {#each all.others as s (s.address)}
-          <li><div class="main"><b>{s.address}</b><p>{s.has.join(", ")}</p></div><span class="tag">{s.from === "docker" ? "Container" : "Nginrfile"}</span></li>
+          <li><div class="main"><b>{s.address}</b><p>{[...new Set(s.has)].join(", ")}</p></div><span class="tag">{from[s.from] ?? "Found by itself"}</span></li>
         {/each}
       </ul>
     </section>
   {/if}
 {/if}
 
-{#if open}<SiteForm old={open.address ? open : null} {saved} close={() => (open = null)} />{/if}
+{#if open}<SiteForm old={open.address ? open : null} ways={all.balance ?? []} {saved} close={() => (open = null)} />{/if}
 
 <style>
   .main a { color: var(--ink); text-decoration-color: var(--edge); }
