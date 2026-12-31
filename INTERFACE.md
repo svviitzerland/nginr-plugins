@@ -18,7 +18,7 @@ A plugin is a WebAssembly module with a custom section named `nginr` that descri
 
 | Field | Meaning |
 |---|---|
-| `hosts` | All it can reach. `{issuer}` is the host in the argument named `issuer` |
+| `hosts` | All it can reach. `{issuer}` is the host in the argument named `issuer`, which works with any name |
 | `args` | What a user writes after the name |
 | `options` | What a user may write in the braces of `plugin` |
 | `paths` | Paths of its own, such as `/.auth/*`. It gets them even if a matcher sends it only others |
@@ -33,11 +33,12 @@ It exports its `memory`, `alloc(len: i32) -> i32` which returns room for `len` b
 | `address` | `name`, `type` (`A` or `AAAA`), `ip`, `args`, `now` | Nothing. Points the name there |
 | `addresses` | `now` | A list of networks |
 | `request` | `method`, `scheme`, `host`, `path`, `query`, `client`, `headers`, `args`, `options`, `now`, `random` | `{"set": {…}, "remove": […]}` to change headers and go on, or `{"status", "headers", "body"}` as the answer |
-| `check` | `args`, `options` | Nothing. Looks at the config when it is loaded, for a plugin with `request` |
+| `after` | the same as `request`, and `status` and `response`, the headers of the answer | Nothing. Runs in the background once the answer is on its way. If too many wait, some are left out |
+| `check` | `args`, `options` | Nothing. Looks at the config when it is loaded, for a plugin with `request` or `after` |
 
 All of them have the form `(ptr: i32, len: i32) -> i64`, get JSON and return JSON. An `i64` is the address in the upper 32 bits and the length in the lower ones. The answer is `{"ok": …}` or `{"err": "what went wrong"}`.
 
-A plugin with `request` stays in memory between requests, in more than one copy. The others start fresh each time.
+A plugin with `request` or `after` stays in memory between requests, in more than one copy. The others start fresh each time.
 
 The one import is `nginr.fetch(ptr: i32, len: i32) -> i64`. It takes `{"method", "url", "headers", "body"}` and answers `{"status", "body"}` or `{"err"}`, in memory from `alloc`. Redirects are not followed.
 

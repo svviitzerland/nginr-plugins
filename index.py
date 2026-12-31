@@ -11,7 +11,8 @@ import pathlib
 import sys
 import urllib.request
 
-RELEASES = "https://github.com/svviitzerland/nginr-plugins/releases/download"
+HOME = "https://github.com/svviitzerland/nginr-plugins"
+RELEASES = f"{HOME}/releases/download"
 
 
 def number(b, i):
@@ -39,6 +40,12 @@ def about(b):
     raise ValueError("it does not describe itself")
 
 
+def setup(name):
+    """Where its guide is. The folder has to be here, or the link on the website is dead."""
+    folder = "ui" if name == "ui" else f"plugins/{name}"
+    return f"{HOME}/tree/main/{folder}"
+
+
 def entry(b, url):
     a = about(b)
     return {
@@ -48,6 +55,7 @@ def entry(b, url):
         "hosts": a["hosts"],
         "url": url,
         "sha256": hashlib.sha256(b).hexdigest(),
+        "setup": setup(a["name"]),
     }
 
 
@@ -66,6 +74,12 @@ for p in plugins:
     assert p["url"].startswith("https://"), p["name"]
     b = urllib.request.urlopen(p["url"], timeout=60).read()
     want = entry(b, p["url"])
-    diff = {k for k in want.keys() | p.keys() if k != "repo" and want.get(k) != p.get(k)}
+    diff = {k for k in want.keys() | p.keys() if k not in ("repo", "setup") and want.get(k) != p.get(k)}
     assert not diff, f"{p['name']}: {diff} differ from the file"
+    assert p["setup"].startswith("https://github.com/"), f"{p['name']}: setup"
+    here = p["setup"].removeprefix(f"{HOME}/tree/main/")
+    if here != p["setup"]:
+        assert pathlib.Path(here, "README.md").is_file(), f"{p['name']}: no guide in {here}"
+    else:
+        urllib.request.urlopen(p["setup"], timeout=60)
     print("ok", p["name"], p["version"], "reaches", ", ".join(p["hosts"]))

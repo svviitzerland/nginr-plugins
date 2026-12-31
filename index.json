@@ -8,7 +8,8 @@
         "api.cloudflare.com"
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/cloudflare-ips-0.1.0/cloudflare-ips.wasm",
-      "sha256": "e4a12cd68bf66ba5e933b554c3ce098c19700fb69ce9761baf9d97df8f27f59f"
+      "sha256": "e4a12cd68bf66ba5e933b554c3ce098c19700fb69ce9761baf9d97df8f27f59f",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/plugins/cloudflare-ips"
     },
     {
       "name": "duckdns",
@@ -18,7 +19,8 @@
         "www.duckdns.org"
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/duckdns-0.1.0/duckdns.wasm",
-      "sha256": "028617f9bb328981e85601ddf749988bf1b5f334eedb99043239d8cf5d5938fd"
+      "sha256": "028617f9bb328981e85601ddf749988bf1b5f334eedb99043239d8cf5d5938fd",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/plugins/duckdns"
     },
     {
       "name": "hetzner",
@@ -28,7 +30,8 @@
         "api.hetzner.cloud"
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/hetzner-0.2.0/hetzner.wasm",
-      "sha256": "33ff00a19f0c07cb25def728b028c13e6bfa1086ae10a1b2eb0aadeb0d1948d3"
+      "sha256": "33ff00a19f0c07cb25def728b028c13e6bfa1086ae10a1b2eb0aadeb0d1948d3",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/plugins/hetzner"
     },
     {
       "name": "netcup",
@@ -38,7 +41,8 @@
         "ccp.netcup.net"
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/netcup-0.2.0/netcup.wasm",
-      "sha256": "8a821be40ceee8eeb449d961a17e78304035a941e909582cd33b71276bdb1666"
+      "sha256": "8a821be40ceee8eeb449d961a17e78304035a941e909582cd33b71276bdb1666",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/plugins/netcup"
     },
     {
       "name": "oidc",
@@ -51,7 +55,8 @@
         "graph.microsoft.com"
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/oidc-0.1.0/oidc.wasm",
-      "sha256": "c707eeea892c653b94d3f42f1762e06b02b39b658d2d6cff106dcbb9dfaa8954"
+      "sha256": "c707eeea892c653b94d3f42f1762e06b02b39b658d2d6cff106dcbb9dfaa8954",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/plugins/oidc"
     },
     {
       "name": "route53",
@@ -61,7 +66,8 @@
         "route53.amazonaws.com"
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/route53-0.2.0/route53.wasm",
-      "sha256": "76601decc10b89da7bd5aee9a5713bdaf5b79c84c3b9b968827504d2662917a1"
+      "sha256": "76601decc10b89da7bd5aee9a5713bdaf5b79c84c3b9b968827504d2662917a1",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/plugins/route53"
     },
     {
       "name": "spamhaus-drop",
@@ -71,7 +77,8 @@
         "www.spamhaus.org"
       ],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/spamhaus-drop-0.1.0/spamhaus-drop.wasm",
-      "sha256": "2c441b3d83928a8853f57ee672eb06e3678e21ee4937b6d78fdf5994a3bd5fab"
+      "sha256": "2c441b3d83928a8853f57ee672eb06e3678e21ee4937b6d78fdf5994a3bd5fab",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/plugins/spamhaus-drop"
     },
     {
       "name": "ui",
@@ -79,7 +86,8 @@
       "about": "Web interface for sites and AI",
       "hosts": [],
       "url": "https://github.com/svviitzerland/nginr-plugins/releases/download/ui-0.3.0/ui.wasm",
-      "sha256": "9a5f8bb1bba887500d176c929c4138064b3258d4a6d54999ae69c4c9955350a0"
+      "sha256": "9a5f8bb1bba887500d176c929c4138064b3258d4a6d54999ae69c4c9955350a0",
+      "setup": "https://github.com/svviitzerland/nginr-plugins/tree/main/ui"
     }
   ]
 }

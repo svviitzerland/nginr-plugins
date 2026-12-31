@@ -17,6 +17,7 @@ sudo nginr remove oidc
 | [`hetzner`](plugins/hetzner) | DNS at Hetzner |
 | [`netcup`](plugins/netcup) | DNS at netcup |
 | [`oidc`](plugins/oidc) | Login with Google, Keycloak, Authentik and others |
+| [`plausible`](plugins/plausible) | Counts visitors with Plausible |
 | [`route53`](plugins/route53) | DNS at Amazon Route 53 |
 | [`spamhaus-drop`](plugins/spamhaus-drop) | Networks run by criminals, to block them |
 | [`ui`](ui) | Web interface for sites, AI and users |
