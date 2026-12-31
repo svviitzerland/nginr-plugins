@@ -8,6 +8,7 @@
 //! | `address` | [`Address`] | `dynamic_dns example <api token>` |
 //! | `addresses` | [`Addresses`] | `trusted_proxies example`, `deny example` |
 //! | `http` | [`Http`] | `plugin example <arguments> { <options> }` |
+//! | `after` | [`After`] | the same, but it hears of a request once it is answered |
 //!
 //! ```
 //! use nginr_plugin::{Addresses, fetch};
@@ -186,6 +187,30 @@ pub trait Http {
     fn request(request: &Request) -> Result<Verdict, String>;
 }
 
+/// A request and the answer it got, without the bodies.
+#[derive(Debug, Clone, Default)]
+pub struct Visit {
+    pub request: Request,
+    pub status: u16,
+    /// Of the answer. Names in lower case.
+    pub headers: BTreeMap<String, String>,
+}
+
+impl Visit {
+    /// A header of the answer.
+    pub fn header(&self, name: &str) -> &str {
+        self.headers.get(name).map_or("", String::as_str)
+    }
+}
+
+/// Hear of requests once they are answered, to count or report them. The client does not
+/// wait for it and gets the same answer whatever happens here. If there is more to tell
+/// than gets done, some are left out.
+pub trait After {
+    /// An error ends up in the log.
+    fn after(visit: &Visit) -> Result<(), String>;
+}
+
 #[derive(Debug, Clone)]
 pub struct Answer {
     pub status: u16,
@@ -349,6 +374,14 @@ pub mod glue {
     pub fn request<T: Http>(v: Value) -> Result<Value, String> {
         T::request(&req(&v)).map(Verdict::json)
     }
+    pub fn after<T: After>(v: Value) -> Result<Value, String> {
+        let visit = Visit {
+            request: req(&v),
+            status: v["status"].as_u64().unwrap_or(0) as u16,
+            headers: map(&v["response"], text),
+        };
+        T::after(&visit).map(|_| Value::Null)
+    }
 }
 
 /// Stand in for the provider in tests.
@@ -454,6 +487,7 @@ macro_rules! export {
     };
     (address $t:ident) => { $crate::export!(@ address $t); };
     (addresses $t:ident) => { $crate::export!(@ addresses $t); };
+    (after $t:ident) => { $crate::export!(@ after $t); };
     (http $t:ident) => {
         $crate::export!(@ check $t);
         $crate::export!(@ request $t);
