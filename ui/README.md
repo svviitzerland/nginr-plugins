@@ -2,7 +2,7 @@
 
 The web interface of nginr. Sites, AI providers, keys, bans and users in the browser, with a light and a dark look.
 
-It needs nginr 0.5.0 or newer, and 0.7.3 for tunnels.
+It needs nginr 0.5.0 or newer, 0.7.3 for tunnels, and the one after that for codes of an authenticator app.
 
 ```sh
 sudo nginr add ui
