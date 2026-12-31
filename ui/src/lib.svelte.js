@@ -1,6 +1,6 @@
 // What all pages share: who is in, what the server says, and how to talk to it.
 
-export const app = $state({ in: null, ready: true, lost: false, back: 0, page: "overview", name: "", look: false });
+export const app = $state({ in: null, ready: true, lost: false, back: 0, page: "overview", name: "", look: false, second: undefined });
 
 export const titles = { anthropic: "Anthropic", openai: "OpenAI", openrouter: "OpenRouter", gemini: "Gemini", groq: "Groq", mistral: "Mistral", deepseek: "DeepSeek", xai: "xAI", together: "Together", ollama: "Ollama", other: "My own server" };
 
@@ -38,7 +38,7 @@ export async function ask(method, path, body) {
     if (r.ok) throw new Error("The server sent something else than an answer.");
   }
   if (r.status === 401 && path !== "/login") app.in = false;
-  if (!r.ok) throw new Error(v.error ?? `The server answered ${r.status}.`);
+  if (!r.ok) throw Object.assign(new Error(v.error ?? `The server answered ${r.status}.`), { code: v.code });
   return v;
 }
 
@@ -46,7 +46,8 @@ export const named = (path, name) => `${path}?name=${encodeURIComponent(name)}`;
 
 export async function session() {
   const s = await ask("GET", "/session");
-  [app.ready, app.name, app.look] = [s.ready, s.name ?? "", !!s.look];
+  // an older nginr knows nothing of codes and does not say
+  [app.ready, app.name, app.look, app.second] = [s.ready, s.name ?? "", !!s.look, s.second];
   app.in = s.in;
 }
 

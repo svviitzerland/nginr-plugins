@@ -7,8 +7,9 @@
   let name = $state(o.name);
   let look = $state(o.look);
   let password = $state("");
+  let app = $state(true);
   async function run() {
-    await ask("POST", "/people", { name: name.trim(), password, look, new: !old });
+    await ask("POST", "/people", { name: name.trim(), password, look, new: !old, ...(!app && { second: false }) });
     await saved();
   }
   async function remove() {
@@ -27,5 +28,14 @@
     <small>{look ? "They see traffic, sites and limits, and can change nothing but their password." : "Sites, AI keys and other users too. Give this only to somebody you trust with the server."}</small>
   </fieldset>
   <label class="field"><span>{old ? "New password" : "Password"}</span><input type="password" autocomplete="new-password" minlength="12" maxlength="72" required={!old} placeholder={old ? "As it was" : ""} bind:value={password} /><small>12 letters or more. They can change it after the first login.</small></label>
+  {#if o.second}
+    <fieldset class="field"><legend>Authenticator app</legend>
+      <div class="pick">
+        <button type="button" aria-pressed={app} onclick={() => (app = true)}>Keep it</button>
+        <button type="button" aria-pressed={!app} onclick={() => (app = false)}>Remove it</button>
+      </div>
+      <small>Remove it when they have lost their phone. They can add a new one.</small>
+    </fieldset>
+  {/if}
   {#if old}<p class="muted">After a change they have to sign in again.</p>{/if}
 </Modal>
